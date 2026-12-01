@@ -1,0 +1,3 @@
+analisador
+lex.yy.c
+*.o
