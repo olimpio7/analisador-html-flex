@@ -1,9 +1,24 @@
 %{
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+static void imprimir_texto(const char *texto) {
+    while (*texto == ' ' || *texto == '\t' || *texto == '\r') {
+        texto++;
+    }
+    int len = (int)strlen(texto);
+    while (len > 0 && (texto[len - 1] == ' ' || texto[len - 1] == '\t' || texto[len - 1] == '\r')) {
+        len--;
+    }
+    if (len > 0) {
+        printf("[TEXTO]   %.*s\n", len, texto);
+    }
+}
 %}
 
 %option noyywrap
+%option noinput nounput
 %x COMMENT
 
 %%
@@ -18,8 +33,9 @@
 
 "<"[a-zA-Z0-9]+[^>]*">" { printf("[ABRE]    %s\n", yytext); }
 
-\n                      { /* vamos contar linhas depois */ }
-.                       { /* vamos capturar o texto depois */ }
+[^<\n]+                 { imprimir_texto(yytext); }
+\n                      { /* vamos contar linhas no proximo commit */ }
+.                       { /* ignora caractere isolado */ }
 
 %%
 
