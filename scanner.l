@@ -5,6 +5,8 @@
 #include <ctype.h>
 
 static int total_linhas = 0;
+static int total_pares_tags = 0;
+static int total_caracteres = 0;
 static int nivel = 0;
 
 static void contar_quebras(const char *s) {
@@ -21,6 +23,15 @@ static void imprimir_indentacao(int n) {
     }
 }
 
+static void extrair_nome_tag(const char *tag, char *destino, int max_len) {
+    int i = 1; /* pula '<' */
+    int j = 0;
+    while (tag[i] != '\0' && (isalnum((unsigned char)tag[i]) || tag[i] == '-') && j < max_len - 1) {
+        destino[j++] = (char)tolower((unsigned char)tag[i++]);
+    }
+    destino[j] = '\0';
+}
+
 static int eh_tag_vazia(const char *tag) {
     int len = (int)strlen(tag);
     if (len >= 2 && tag[len - 2] == '/' && tag[len - 1] == '>') {
@@ -28,12 +39,7 @@ static int eh_tag_vazia(const char *tag) {
     }
 
     char nome[32];
-    int i = 1; /* pula '<' */
-    int j = 0;
-    while (tag[i] != '\0' && (isalnum((unsigned char)tag[i]) || tag[i] == '-') && j < 31) {
-        nome[j++] = (char)tolower((unsigned char)tag[i++]);
-    }
-    nome[j] = '\0';
+    extrair_nome_tag(tag, nome, sizeof(nome));
 
     const char *vazias[] = {
         "br", "img", "meta", "link", "hr", "input",
@@ -48,6 +54,22 @@ static int eh_tag_vazia(const char *tag) {
     return 0;
 }
 
+static int eh_br_ou_img(const char *tag) {
+    char nome[32];
+    extrair_nome_tag(tag, nome, sizeof(nome));
+    return (strcmp(nome, "br") == 0 || strcmp(nome, "img") == 0);
+}
+
+static int contar_chars_utf8(const char *s, int len) {
+    int count = 0;
+    for (int i = 0; i < len; i++) {
+        if (((unsigned char)s[i] & 0xC0) != 0x80) {
+            count++;
+        }
+    }
+    return count;
+}
+
 static void imprimir_texto(const char *texto) {
     while (*texto == ' ' || *texto == '\t' || *texto == '\r') {
         texto++;
@@ -59,6 +81,7 @@ static void imprimir_texto(const char *texto) {
     if (len > 0) {
         imprimir_indentacao(nivel);
         printf("%.*s\n", len, texto);
+        total_caracteres += contar_chars_utf8(texto, len);
     }
 }
 %}
@@ -82,6 +105,7 @@ static void imprimir_texto(const char *texto) {
 
 "</"[a-zA-Z][a-zA-Z0-9-]*[ \t\r\n]*">" {
                                   contar_quebras(yytext);
+                                  total_pares_tags++;
                                   if (nivel > 0) {
                                       nivel--;
                                   }
@@ -93,6 +117,9 @@ static void imprimir_texto(const char *texto) {
                                   contar_quebras(yytext);
                                   imprimir_indentacao(nivel);
                                   printf("%s\n", yytext);
+                                  if (eh_br_ou_img(yytext)) {
+                                      total_pares_tags++;
+                                  }
                                   if (!eh_tag_vazia(yytext)) {
                                       nivel++;
                                   }
@@ -116,7 +143,10 @@ int main(int argc, char **argv) {
     }
 
     yylex();
-    printf("\nQuantidade de linhas: %d;\n", total_linhas);
+
+    printf("\nQuantidade de pares de tags HTML: %d;\n", total_pares_tags);
+    printf("Quantidade de linhas: %d;\n", total_linhas);
+    printf("Quantidade de caracteres do conteúdo: %d.\n", total_caracteres);
 
     if (argc > 1) {
         fclose(yyin);
