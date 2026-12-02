@@ -2,8 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 static int total_linhas = 0;
+static int nivel = 0;
 
 static void contar_quebras(const char *s) {
     for (int i = 0; s[i] != '\0'; i++) {
@@ -11,6 +13,39 @@ static void contar_quebras(const char *s) {
             total_linhas++;
         }
     }
+}
+
+static void imprimir_indentacao(int n) {
+    for (int i = 0; i < n; i++) {
+        printf("  ");
+    }
+}
+
+static int eh_tag_vazia(const char *tag) {
+    int len = (int)strlen(tag);
+    if (len >= 2 && tag[len - 2] == '/' && tag[len - 1] == '>') {
+        return 1;
+    }
+
+    char nome[32];
+    int i = 1; /* pula '<' */
+    int j = 0;
+    while (tag[i] != '\0' && (isalnum((unsigned char)tag[i]) || tag[i] == '-') && j < 31) {
+        nome[j++] = (char)tolower((unsigned char)tag[i++]);
+    }
+    nome[j] = '\0';
+
+    const char *vazias[] = {
+        "br", "img", "meta", "link", "hr", "input",
+        "source", "area", "base", "col", "embed", "param", "track", "wbr"
+    };
+    int total = (int)(sizeof(vazias) / sizeof(vazias[0]));
+    for (int k = 0; k < total; k++) {
+        if (strcmp(nome, vazias[k]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void imprimir_texto(const char *texto) {
@@ -22,7 +57,8 @@ static void imprimir_texto(const char *texto) {
         len--;
     }
     if (len > 0) {
-        printf("[TEXTO]   %.*s\n", len, texto);
+        imprimir_indentacao(nivel);
+        printf("%.*s\n", len, texto);
     }
 }
 %}
@@ -33,20 +69,38 @@ static void imprimir_texto(const char *texto) {
 
 %%
 
-"<!--"                  { BEGIN(COMMENT); }
-<COMMENT>"-->"          { BEGIN(INITIAL); printf("[COMENTARIO]\n"); }
-<COMMENT>\n             { total_linhas++; }
-<COMMENT>.              { /* ignora o conteudo do comentario */ }
+"<!--"                          { BEGIN(COMMENT); }
+<COMMENT>"-->"                  { BEGIN(INITIAL); }
+<COMMENT>\n                     { total_linhas++; }
+<COMMENT>.                      { /* ignora o conteudo do comentario */ }
 
-"<!DOCTYPE"[^>]*">"     { contar_quebras(yytext); printf("[DOCTYPE] %s\n", yytext); }
+"<!"[dD][oO][cC][tT][yY][pP][eE][^>]*">" {
+                                  contar_quebras(yytext);
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                }
 
-"</"[a-zA-Z0-9]+">"     { printf("[FECHA]   %s\n", yytext); }
+"</"[a-zA-Z][a-zA-Z0-9-]*[ \t\r\n]*">" {
+                                  contar_quebras(yytext);
+                                  if (nivel > 0) {
+                                      nivel--;
+                                  }
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                }
 
-"<"[a-zA-Z0-9]+[^>]*">" { contar_quebras(yytext); printf("[ABRE]    %s\n", yytext); }
+"<"[a-zA-Z][a-zA-Z0-9-]*[^>]*">" {
+                                  contar_quebras(yytext);
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                  if (!eh_tag_vazia(yytext)) {
+                                      nivel++;
+                                  }
+                                }
 
-[^<\n]+                 { imprimir_texto(yytext); }
-\n                      { total_linhas++; }
-.                       { /* ignora caractere isolado */ }
+[^<\n]+                         { imprimir_texto(yytext); }
+\n                              { total_linhas++; }
+.                               { /* ignora caractere isolado */ }
 
 %%
 
