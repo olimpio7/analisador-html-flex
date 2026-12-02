@@ -3,6 +3,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int total_linhas = 0;
+
+static void contar_quebras(const char *s) {
+    for (int i = 0; s[i] != '\0'; i++) {
+        if (s[i] == '\n') {
+            total_linhas++;
+        }
+    }
+}
+
 static void imprimir_texto(const char *texto) {
     while (*texto == ' ' || *texto == '\t' || *texto == '\r') {
         texto++;
@@ -25,16 +35,17 @@ static void imprimir_texto(const char *texto) {
 
 "<!--"                  { BEGIN(COMMENT); }
 <COMMENT>"-->"          { BEGIN(INITIAL); printf("[COMENTARIO]\n"); }
-<COMMENT>.|\n           { /* ignora o conteudo do comentario */ }
+<COMMENT>\n             { total_linhas++; }
+<COMMENT>.              { /* ignora o conteudo do comentario */ }
 
-"<!DOCTYPE"[^>]*">"     { printf("[DOCTYPE] %s\n", yytext); }
+"<!DOCTYPE"[^>]*">"     { contar_quebras(yytext); printf("[DOCTYPE] %s\n", yytext); }
 
 "</"[a-zA-Z0-9]+">"     { printf("[FECHA]   %s\n", yytext); }
 
-"<"[a-zA-Z0-9]+[^>]*">" { printf("[ABRE]    %s\n", yytext); }
+"<"[a-zA-Z0-9]+[^>]*">" { contar_quebras(yytext); printf("[ABRE]    %s\n", yytext); }
 
 [^<\n]+                 { imprimir_texto(yytext); }
-\n                      { /* vamos contar linhas no proximo commit */ }
+\n                      { total_linhas++; }
 .                       { /* ignora caractere isolado */ }
 
 %%
@@ -51,6 +62,7 @@ int main(int argc, char **argv) {
     }
 
     yylex();
+    printf("\nQuantidade de linhas: %d;\n", total_linhas);
 
     if (argc > 1) {
         fclose(yyin);
