@@ -4,6 +4,8 @@
 #include <string.h>
 #include <ctype.h>
 
+#include "analisador.h"
+
 // contadores
 static int total_linhas = 0;
 static int total_pares_tags = 0;
@@ -61,7 +63,7 @@ static int eh_tag_vazia(const char *tag) {
     return 0;
 }
 
-// regra do trabalho: br e img contam como par
+// regra que br e img contam como par
 static int eh_br_ou_img(const char *tag) {
     char nome[32];
     extrair_nome_tag(tag, nome, sizeof(nome));
@@ -189,20 +191,7 @@ static void imprimir_texto(const char *texto) {
 
 %%
 
-int main(int argc, char **argv) {
-    // le arquivo ou entrada padrao
-    if (argc > 1) {
-        yyin = fopen(argv[1], "r");
-        if (!yyin) {
-            perror("Erro ao abrir arquivo");
-            return 1;
-        }
-    } else {
-        yyin = stdin;
-    }
-
-    yylex();
-
+void imprimir_estatisticas(void) {
     if (linha_tem_conteudo) {
         total_linhas++;
     }
@@ -210,9 +199,4 @@ int main(int argc, char **argv) {
     printf("\nQuantidade de pares de tags HTML: %d;\n", total_pares_tags);
     printf("Quantidade de linhas: %d;\n", total_linhas);
     printf("Quantidade de caracteres do conteúdo: %d.\n", total_caracteres);
-
-    if (argc > 1) {
-        fclose(yyin);
-    }
-    return 0;
 }
