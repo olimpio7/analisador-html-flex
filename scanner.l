@@ -89,6 +89,8 @@ static void imprimir_texto(const char *texto) {
 %option noyywrap
 %option noinput nounput
 %x COMMENT
+%x SCRIPT_TAG
+%x STYLE_TAG
 
 %%
 
@@ -96,6 +98,42 @@ static void imprimir_texto(const char *texto) {
 <COMMENT>"-->"                  { BEGIN(INITIAL); }
 <COMMENT>\n                     { total_linhas++; }
 <COMMENT>.                      { /* ignora o conteudo do comentario */ }
+
+"<"[sS][cC][rR][iI][pP][tT]([ \t\r\n][^>]*)?">" {
+                                  contar_quebras(yytext);
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                  nivel++;
+                                  BEGIN(SCRIPT_TAG);
+                                }
+<SCRIPT_TAG>"</"[sS][cC][rR][iI][pP][tT][ \t\r\n]*">" {
+                                  contar_quebras(yytext);
+                                  total_pares_tags++;
+                                  if (nivel > 0) nivel--;
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                  BEGIN(INITIAL);
+                                }
+<SCRIPT_TAG>\n                  { total_linhas++; }
+<SCRIPT_TAG>.                   { /* ignora codigo JS na contagem de texto exibido */ }
+
+"<"[sS][tT][yY][lL][eE]([ \t\r\n][^>]*)?">" {
+                                  contar_quebras(yytext);
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                  nivel++;
+                                  BEGIN(STYLE_TAG);
+                                }
+<STYLE_TAG>"</"[sS][tT][yY][lL][eE][ \t\r\n]*">" {
+                                  contar_quebras(yytext);
+                                  total_pares_tags++;
+                                  if (nivel > 0) nivel--;
+                                  imprimir_indentacao(nivel);
+                                  printf("%s\n", yytext);
+                                  BEGIN(INITIAL);
+                                }
+<STYLE_TAG>\n                   { total_linhas++; }
+<STYLE_TAG>.                    { /* ignora codigo CSS na contagem de texto exibido */ }
 
 "<!"[dD][oO][cC][tT][yY][pP][eE][^>]*">" {
                                   contar_quebras(yytext);
